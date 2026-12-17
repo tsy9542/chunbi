@@ -305,8 +305,10 @@ $('help').onclick=()=>{
       <li>${icon('book')}<div><b>挑一張紅紙</b><p>選斗方、短聯、長聯或橫批。按「紙紋」挑花樣，每款紙都會分開保留草稿。</p></div></li>
       <li>${icon('lucky')}<div><b>自由揮毫，也能跟著寫</b><p>「自由寫」不限制字數。按「範例」挑字或輸入祝福，也能找招福貓抽一句。開啟「描字帖」後，點旁邊的字體名稱就能換成毛筆、行書或原版，筆跡會保留。</p></div></li>
       <li><img src="art/brush.svg" alt=""><div><b>在紅紙上揮毫</b><p>按住滑鼠或用手指寫，慢寫墨厚、快寫筆細。支援感壓筆。按「逐字寫」可放大選定的字。</p></div></li>
-      <li>${icon('seal')}<div><b>蓋印留念</b><p>按「完成」就能加上姓名印、收藏或下載。字帖與格線會自動隱藏。四種紙各收藏一張，就能集齊四枚印章。草稿和收藏只存在這個瀏覽器。</p></div></li>
-    </ul><button class="primary wide" id="try">開始寫</button>`,'instructions');
+      <li>${icon('seal')}<div><b>蓋印留念</b><p>按「完成」後輸入 1～4 字，挑選字體和印式，按「蓋印」後再收藏或下載。字帖與格線會自動隱藏。四種紙各收藏一張，就能集齊四枚印章。草稿和收藏只存在這個瀏覽器。</p></div></li>
+    </ul>
+    <p class="font-credit">落款篆書採用 <a href="https://xiaoxue.iis.sinica.edu.tw/chongxi/" target="_blank" rel="noopener noreferrer">崇羲篆體</a>，王心怡書寫、季旭昇考訂。<br>© 中央研究院 · <a href="https://creativecommons.org/licenses/by-nd/3.0/tw/" target="_blank" rel="noopener noreferrer">CC BY-ND 3.0 TW 或後續版本</a></p>
+    <button class="primary wide" id="try">開始寫</button>`,'instructions');
   $('try').onclick=()=>panel.close();
 };
 function setWritingMode(enabled,allowZoom=false) {
@@ -530,35 +532,101 @@ function imageAndControls(extra,edit){
 function result(){
   if(down)stopStroke();
   if(!d.s.length)return showEmpty();
-  const token=modal('春聯寫好囉',imageAndControls(`<div class="sign fieldline">
-    <label for="stampName">${icon('seal')}落款</label>
-    <input id="stampName" placeholder="輸入 1～4 字（選填）" autocomplete="off" maxlength="8">
-    <button class="secondary" id="sealIt">蓋印</button>
-    </div>`,true)+`<button class="text-link" id="another">再寫一張</button>`,'result');
-  let seal='',output,blob,revision=0;
-  async function render(){
-    const current=++revision;
+  const faces={seal:'篆書',brush:'毛筆',running:'行書'};
+  const styles={white:'白文',red:'朱文',gold:'金印'};
+  const preference=localRead('imprint');
+  const options={
+    face:Object.hasOwn(faces,preference?.face)?preference.face:'seal',
+    style:Object.hasOwn(styles,preference?.style)?preference.style:'white'
+  };
+  function choices(label,key,items){
+    return `<div class="imprint-row" role="group" aria-label="${label}"><span>${label}</span>
+      <div>${Object.entries(items).map(([id,title])=>`<button data-key="${key}" data-option="${id}" aria-pressed="${options[key]===id}">${title}</button>`).join('')}</div></div>`;
+  }
+  const token=modal('春聯寫好囉',imageAndControls(`
+    <div class="sign fieldline">
+      <label for="stampName">${icon('seal')}落款</label>
+      <input id="stampName" placeholder="輸入 1～4 字（選填）" autocomplete="off" maxlength="8" enterkeyhint="done" aria-describedby="sealNote">
+      <button class="secondary" id="sealIt">蓋印</button>
+    </div>
+    <div class="imprint">
+      <div id="sealProof" aria-busy="true"><span>試印中</span></div>
+      <div class="imprint-settings">
+        ${choices('字體','face',faces)}${choices('印式','style',styles)}
+      </div>
+    </div>
+    <p id="sealNote" role="status" hidden></p>`,true)+`<button class="text-link" id="another">再寫一張</button>`,'result edit-stamp '+shape);
+  const field=$('stampName'),toggle=$('sealIt'),proof=$('sealProof'),note=$('sealNote');
+  let applied=false,output,blob,revision=0,proofRevision=0;
+  function lockExport(){
     $('heart').disabled=$('download').disabled=true;$('share').hidden=true;
     $('heart').innerHTML=icon('heart')+'收藏';$('heart').classList.remove('kept');
-    $('resultHint').textContent='原尺寸 PNG 圖片，保留紅紙與墨跡。';
-    output=renderFinished(shape,paper,d.s,seal);
+    $('resultHint').textContent='正在製作圖片…';
+    return ++revision;
+  }
+  function printStatus(){
+    const n=cleanText(field.value).length;
+    $('resultHint').textContent=applied?'印章已蓋上，可直接切換字體或印式。':
+      n&&n<=4?'目前為試印，按「蓋印」加入春聯。':'原尺寸 PNG 圖片，保留紅紙與墨跡。';
+  }
+  async function render(stamp=null,current=lockExport()){
     try{
+      output=renderFinished(shape,paper,d.s,stamp);
       const data=await renderedBlob(output);
       if(token!==session||revision!==current)return;
       blob=data;prepareExport(blob,shape,token);$('heart').disabled=false;
-    }catch{if(token===session)$('resultHint').textContent='圖片製作失敗，請關閉後重試。'}
-  }
-  $('sealIt').onclick=()=>{
-    if(seal){seal='';$('stampName').value='';$('stampName').disabled=false;$('sealIt').textContent='蓋印'}
-    else{
-      const input=cleanText($('stampName').value);
-      if(!input.length||input.length>4){$('resultHint').textContent='請輸入 1 到 4 個字當印章。';$('stampName').focus();return}
-      seal=input.join('');$('stampName').disabled=true;$('sealIt').textContent='移除';tone(220,0,.12,.16);
-      if(!reduced)$('finalImage').animate([{transform:'scale(1.02)'},{transform:'scale(.98)'},{transform:'scale(1)'}],{duration:240});
+      printStatus();
+      if(stamp&&!reduced)$('finalImage').animate([{transform:'scale(1.02)'},{transform:'scale(.98)'},{transform:'scale(1)'}],{duration:240});
+    }catch{
+      if(token===session&&revision===current)$('resultHint').textContent='圖片製作失敗，請關閉後重試。';
     }
-    render();
+  }
+  function hint(text){
+    note.textContent=text;note.hidden=!text;
+  }
+  async function previewSeal(){
+    const request=++proofRevision,letters=cleanText(field.value);
+    if(!applied&&!$('download').disabled)printStatus();
+    if(letters.length>4){
+      hint('姓名印最多可放 4 個字。');
+      proof.setAttribute('aria-busy','false');proof.replaceChildren('最多 4 字');return;
+    }
+    const current=applied?lockExport():null;
+    if(applied)$('finalImage').removeAttribute('src');
+    proof.setAttribute('aria-busy','true');
+    const sample=letters.length?letters:['福'];
+    const {canvas,substituted}=await makeStamp(sample,options.face,options.style);
+    if(token!==session||request!==proofRevision)return;
+    canvas.setAttribute('role','img');
+    canvas.setAttribute('aria-label',`${letters.length?'試印':'示意'}「${sample.join('')}」 · ${faces[options.face]} · ${styles[options.style]}`);
+    proof.replaceChildren(canvas);proof.setAttribute('aria-busy','false');
+    hint(substituted?'部分字無法顯示篆書，已用毛筆或裝置字體補上。':'');
+    if(applied)render(canvas,current);
+  }
+  for(const button of content.querySelectorAll('[data-option]')){
+    button.onclick=()=>{
+      const {key,option}=button.dataset;
+      if(options[key]===option)return;
+      options[key]=option;localWrite('imprint',options);
+      for(const el of button.parentElement.children)el.setAttribute('aria-pressed',el===button);
+      previewSeal();
+    };
+  }
+  toggle.onclick=()=>{
+    if(applied){
+      $('finalImage').removeAttribute('src');
+      applied=false;field.disabled=false;toggle.textContent='蓋印';
+      render();previewSeal();
+    }else{
+      const letters=cleanText(field.value);
+      if(!letters.length||letters.length>4){hint('請輸入 1 到 4 個字再蓋印。');field.focus();return}
+      applied=true;field.disabled=true;toggle.textContent='移除';tone(220,0,.12,.16);
+      previewSeal();
+    }
   };
-  $('stampName').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('sealIt').click()};
+  field.oninput=e=>{if(!e.isComposing)previewSeal()};
+  field.oncompositionend=previewSeal;
+  field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229)toggle.click()};
   $('heart').onclick=async()=>{
     const button=$('heart'),now=Date.now(),v=revision;
     button.disabled=true;
@@ -570,7 +638,7 @@ function result(){
     }catch{button.disabled=false;if(token===session)$('resultHint').textContent='無法存入此瀏覽器，請下載保留。'}
   };
   $('another').onclick=()=>{remember([]);d.focus=d.focus<0?-1:0;panel.close();refresh();reveal();notify('換好新紙了，按「復原」可找回上一張。')};
-  render();chime(true);scatter(content,32);
+  render();previewSeal();chime(true);scatter(content,32);
 }
 $('finish').onclick=result;
 function openWork(work){

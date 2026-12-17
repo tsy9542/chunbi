@@ -158,23 +158,33 @@ function paintGuide(g,shape,copy,grid,box,family=''){
   }
   g.restore();
 }
-function inscribe(g,shape,name) {
-  if(!name)return;
-  const {u,w,h}=paperKinds[shape],diamond=shape==='diamond',hor=shape==='horizontal';
-  const size=diamond?u*.109: u*.122;
-  const x=diamond?w*.325:hor?size*1.22:size*1.19;
-  const y=diamond?h*.696:hor?h-size*1.16:h-size*1.2;
-  g.save();g.translate(x,y);g.rotate(-.058);g.scale(size/100,size/100);
-  g.fillStyle='#fed881';g.strokeStyle='#fed881';g.lineWidth=4;g.beginPath();g.roundRect(-50,-50,100,100,6);g.stroke();
-  const chars=Array.from(name);
-  if(chars.length===1)drawWord(g,name,0,0,86);
-  else if(chars.length===2){
-    g.save();g.scale(1,1.75);
-    chars.forEach((t,i)=>drawWord(g,t,22-i*44,0,44));g.restore();
-  }else chars.forEach((t,i)=>drawWord(g,t,i<2?22:-22,chars.length===3 && i===2?0:i%2?22:-22,44));
-  const rand=rng(1123);g.fillStyle='#d3311d';
-  for(let k=0;k<125;k++)g.fillRect(rand()*102-51,rand()*102-51,rand()*2.7,rand()*2.3);
-  g.restore();
+// Favor the lower left. Move along the margin if a flourish occupies that spot.
+function sealPosition(shape,strokes){
+  const {w,h}=paperKinds[shape],diamond=shape==='diamond';
+  const size=diamond?154:98;
+  const places=diamond?[0,62,-62,124,-124,186,-186].map(offset=>[w*.33+offset,h*.675+offset])
+    :[[107,h-119],[168,h-93],[95,h-190],[95,h-262],[237,h-93],[95,h-332]];
+  let best=Infinity,choice;
+  for(const [x,y] of places){
+    let score=0;
+    for(const {p} of strokes){
+      for(const [a,b,r] of p){
+        const depth=size*.54+r+6-Math.max(Math.abs(x-a),Math.abs(y-b));
+        if(depth>0)score+=depth;
+      }
+      if(score>=best)break;
+    }
+    if(score<best){choice={x,y,size};best=score}
+    if(!best)break;
+  }
+  return choice;
+}
+function inscribe(g,shape,stamp,strokes) {
+  if(!stamp)return;
+  const {x,y,size}=sealPosition(shape,strokes);
+  g.save();g.translate(x,y);g.rotate(-.036);
+  g.imageSmoothingQuality='high';
+  g.drawImage(stamp,-size/2,-size/2,size,size);g.restore();
 }
 
 // A stroke stores a pressure-adjusted radius for every point. Quadratic interpolation
@@ -235,7 +245,7 @@ function renderFinished(shape,paper,strokes,stamp){
   const {w,h}=paperKinds[shape],out=makeCanvas(w,h),g=out.getContext('2d');
   g.drawImage(paper,0,0);
   for(const s of strokes)paintStroke(out,s,shape,{x:0,y:0,w,h});
-  inscribe(g,shape,stamp);return out;
+  inscribe(g,shape,stamp,strokes);return out;
 }
 
 // On lift, fit the last inked stroke to its path length and direction. A long

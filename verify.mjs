@@ -91,3 +91,55 @@ for(const w of [10,50,120,193])for(const pen of [true,false])for(const [x,y] of 
   strokes++;
 }
 console.log('Verified assets, '+count+' guides, four formats, all zoomed cells and '+strokes+' brush paths.');
+
+// The delivered transport blocks must reassemble into the unmodified upstream font.
+const {createHash}=await import('node:crypto');
+const {gunzipSync}=await import('node:zlib');
+const storage=path.join(root,'art/chongxi');
+const parts=fs.readdirSync(storage).filter(f=>f.endsWith('.bin')).sort();
+const raw=parts.map(name=>gunzipSync(fs.readFileSync(path.join(storage,name))));
+const original=Buffer.concat(raw);
+const hash=createHash('sha256').update(original).digest('hex');
+assert.equal(hash,'b5f52fe62e84b2b18ff4b586d9838d157e05925eca847ecd48c915ba4dcd735a');
+assert(read('art/chongxi/NOTICE.txt').includes(hash));
+for(const js of ['seal-font.js','seal.js'])assert(html.includes('src="'+js));
+const stampSource=source+'\n'+read('seal-font.js')+'\n'+read('seal.js');
+class Path2D {
+  moveTo=numeric;lineTo=numeric;quadraticCurveTo=numeric;closePath(){}
+}
+const {readSealIndex,sealOutline,sealBlocks,sealBlockSize,sealCells,sealPosition}=vm.runInNewContext(
+  stampSource+'\n({readSealIndex,sealOutline,sealBlocks,sealBlockSize,sealCells,sealPosition})',{Path2D});
+raw.forEach((part,i)=>{
+  if(i<raw.length-1)assert.equal(part.length,sealBlockSize);
+  sealBlocks.set(i,Promise.resolve(part));
+});
+const lookup=readSealIndex(raw[0]);
+let mapped=0,cross=0;
+for(let code=0;code<=0x10ffff;code++){
+  const range=lookup(code);
+  if(!range)continue;
+  if(Math.floor(range.start/sealBlockSize)!==Math.floor((range.end-1)/sealBlockSize))cross++;
+  const glyph=await sealOutline(String.fromCodePoint(code));
+  assert(glyph.width>0&&glyph.height>0&&glyph.path instanceof Path2D);mapped++;
+}
+assert.equal(mapped,11604);assert(cross>0);
+for(const ch of '一筆迎春福林小王明之印')assert(await sealOutline(ch),ch);
+assert.equal(await sealOutline('喵'),null);
+for(let n=1;n<=4;n++){
+  const layout=sealCells(n);
+  assert.equal(layout.length,n);
+  for(const [x,y,w,h] of layout)assert(x>5&&x+w<95&&y>5&&y+h<95);
+  if(n>1)assert(layout[0][0]>layout.at(-1)[0]);
+  if(n===3)assert(layout[0][3]>layout[1][3]&&layout[1][1]<layout[2][1]);
+  if(n===4)assert(layout[0][0]===layout[1][0]&&layout[2][1]<layout[3][1]);
+}
+for(const [shape,{w,h}] of Object.entries(paperKinds)){
+  const first=sealPosition(shape,[]);
+  const moved=sealPosition(shape,[{p:[[first.x,first.y,20]]}]);
+  assert.notDeepEqual(moved,first);
+  for(const {x,y,size} of [first,moved]){
+    assert(Math.min(x,w-x,y,h-y)>size*.53);
+    if(shape==='diamond')assert(Math.abs(x-w/2)+Math.abs(y-h/2)+size*1.04<w/2-60);
+  }
+}
+console.log('Verified the Chong Xi font hash, '+mapped+' Unicode entries, '+cross+' split outlines and all name seal layouts.');

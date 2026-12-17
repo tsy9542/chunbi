@@ -592,3 +592,57 @@ p{margin:0;line-height:1.75}
   @keyframes catArrival{0%{opacity:0;transform:translate(7%,13%)}100%{opacity:1;transform:none}}
   @keyframes branchArrival{0%{opacity:.4;transform:rotate(-4deg)}65%{transform:rotate(1deg)}100%{opacity:1;transform:none}}
 }
+
+/* Name-seal proof and print settings */
+.font-credit{font-size:13px;color:#775039;margin:-6px auto 18px;text-wrap:balance}
+.font-credit a{color:var(--deep);text-underline-offset:3px}
+.edit-stamp .final-frame{height:clamp(150px,min(37dvh,100dvh - 446px),365px);margin:8px auto 15px}
+.edit-stamp.horizontal .final-frame{max-height:130px}
+.edit-stamp .sign{margin:12px 0}
+.edit-stamp .sign button{color:var(--deep);background:#fff4d8}
+.imprint{display:grid;grid-template-columns:99px 1fr;gap:20px;align-items:center}
+#sealProof{display:grid;place-items:center;width:100%;aspect-ratio:1;border-radius:11px;padding:7px;background:#fffdf5ab;border:1px solid #ddbe8b;box-shadow:inset 0 1px 5px #8e431515;color:#935138;font:600 14px var(--serif)}
+#sealProof canvas{display:block;width:100%;height:auto;transform:rotate(-2deg);filter:drop-shadow(0 1px 1px #73170220)}
+#sealProof[aria-busy=true]{opacity:.65}
+.imprint-settings{display:grid;gap:8px}
+.imprint-row{display:flex;align-items:center;gap:10px}
+.imprint-row span{font:700 15px var(--serif);color:#805637}
+.imprint-row>div{display:grid;grid-template-columns:repeat(3,1fr);flex:1;background:#fffaee;border:1px solid var(--line);border-radius:12px;padding:2px;gap:2px}
+.imprint-row button{font:700 16px var(--serif);min-height:39px;border-radius:9px}
+.imprint-row button:hover{background:#f9e5c3}
+.imprint-row button[aria-pressed=true]{color:#fff6dd;background:var(--red);box-shadow:0 2px 3px #94552e22}
+#sealNote{color:#953315;font-size:14px;margin-top:9px;line-height:1.55;text-wrap:balance}
+.edit-stamp .exports{margin-top:18px}
+.edit-stamp #resultHint{margin-top:10px;text-wrap:balance}
+.edit-stamp .text-link{margin-top:3px}
+@media(max-height:845px){
+  .edit-stamp:has(#sealNote:not([hidden])) .final-frame{max-height:max(100px,100dvh - 504px)}
+}
+@media(max-width:475px){
+  .imprint{grid-template-columns:clamp(74px,22.5vw,95px) 1fr;gap:12px}
+  .imprint-row{gap:6px}
+  .imprint-row button{font-size:15px}
+  .imprint-row span{font-size:14px}
+  #sealProof{padding:5px}
+  .sign input::placeholder{font-size:14px}
+  .edit-stamp.horizontal .final-frame{max-height:26vw}
+}
+@media(max-width:359px){
+  .imprint{gap:8px}
+  .imprint-row span{display:none}
+  .sign input::placeholder{font-size:13px}
+}
+@media(max-height:740px){
+  .edit-stamp #panelContent{padding-block:19px 13px}
+  .edit-stamp h2{margin-bottom:5px;font-size:24px}
+  .edit-stamp .final-frame{margin:6px auto 10px;height:clamp(125px,100dvh - 412px,310px)}
+  .edit-stamp:has(#sealNote:not([hidden])) .final-frame{max-height:max(100px,100dvh - 470px)}
+  .edit-stamp .sign{margin:8px 0}
+  .edit-stamp .exports{margin-top:12px}
+  .edit-stamp .text-link,.edit-stamp #resultHint{margin-top:4px}
+  .edit-stamp #resultHint{font-size:13px}
+}
+@media(max-width:359px){
+  .edit-stamp #resultHint{font-size:13px}
+  .edit-stamp .sign input{padding-inline:6px}
+}

@@ -106,8 +106,15 @@ function indexOfPoint([x,y]){
 }
 function updateSize(){
   const area=$('sheetArea');
-  if(!view||!area.clientHeight)return;
+  if(!view||!area.clientWidth||!area.clientHeight)return;
   const scale=Math.min(area.clientWidth/view.w,area.clientHeight/view.h);
+  // A rotation or a moving browser toolbar can invalidate the origin and
+  // scale captured at pen-down. Commit the stroke before changing geometry.
+  if(down){
+    const box=ink.getBoundingClientRect(),prev=drawing.rect;
+    if(Math.abs(box.left-prev.left)>.5||Math.abs(box.top-prev.top)>.5||
+       Math.abs(view.w*scale-prev.width)>.5||Math.abs(view.h*scale-prev.height)>.5)stopStroke();
+  }
   $('sheet').style.width=(view.w*scale)+'px';$('sheet').style.height=(view.h*scale)+'px';
   pointSize();
 }
@@ -265,6 +272,7 @@ function stopStroke(e){
   if(!e||e.pointerType==='touch'||e.type==='pointercancel'||!ink.matches(':hover'))pointer.hidden=true;
   remember([...d.s,a.s]);
 }
+bindWritingGestures($('game'),$('sheetArea'),()=>down);
 ink.addEventListener('pointerdown',beginStroke);
 ink.addEventListener('pointermove',e=>{
   if(!down){cursor(e);return}

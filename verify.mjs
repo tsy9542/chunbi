@@ -143,3 +143,55 @@ for(const [shape,{w,h}] of Object.entries(paperKinds)){
   }
 }
 console.log('Verified the Chong Xi font hash, '+mapped+' Unicode entries, '+cross+' split outlines and all name seal layouts.');
+
+// Check the board's gesture policy without disabling zoom on the document.
+const guardFile='gestures.js';
+assert(html.indexOf('src="'+guardFile)>=0&&html.indexOf('src="'+guardFile)<html.indexOf('src="game.js'));
+assert(!/user-scalable\s*=\s*no|maximum-scale\s*=\s*1\b/i.test(html));
+assert(html.indexOf('</main>')<html.indexOf('<dialog'));
+assert(/#game,[^{]+\{touch-action:none/.test(read('style.css')));
+const bindGestures=vm.runInNewContext(read(guardFile)+'\nbindWritingGestures');
+const target=(interactive=false)=>({closest:()=>interactive?{}:null});
+const inkTarget=target(),corner=target(),tool=target(true);
+function element(){
+  const listeners=new Map();
+  return {
+    addEventListener(type,fn,opt){assert(!opt?.passive);listeners.set(type,fn)},
+    dispatch(type,t,props={}){
+      const event={target:t,defaultPrevented:false,cancelable:true,
+        preventDefault(){this.defaultPrevented=true},stopPropagation(){this.stopped=true},...props};
+      listeners.get(type)?.(event);
+      return event;
+    }
+  };
+}
+const board=element(),pad=element();
+pad.contains=t=>t===inkTarget||t===corner;
+let writing=false;
+bindGestures(board,pad,()=>writing);
+const blocked=(type,t,init)=>board.dispatch(type,t,init).defaultPrevented;
+for(const type of ['gesturestart','gesturechange','gestureend','dblclick']){
+  assert(blocked(type,inkTarget));assert(blocked(type,tool));
+}
+for(const type of ['touchstart','touchmove']){
+  assert(!blocked(type,inkTarget,{touches:[1]}));
+  assert(!blocked(type,tool,{touches:[1]}));
+  for(const t of [corner,inkTarget,tool])assert(blocked(type,t,{touches:[1,2]}));
+}
+assert(!blocked('touchend',inkTarget,{touches:[],timeStamp:1000}));
+assert(blocked('touchend',corner,{touches:[],timeStamp:1180}));
+assert(!blocked('touchend',tool,{touches:[],timeStamp:1300}));
+assert(!blocked('touchend',corner,{touches:[],timeStamp:1400}));
+assert(!blocked('wheel',inkTarget,{ctrlKey:false}));
+assert(blocked('wheel',corner,{ctrlKey:true}));
+assert(!blocked('wheel',tool,{ctrlKey:true}));
+assert(!blocked('click',tool,{detail:1}));
+assert(pad.dispatch('contextmenu',inkTarget).defaultPrevented);
+writing=true;
+assert(!blocked('touchstart',inkTarget,{touches:[1]}));
+assert(blocked('touchstart',tool,{touches:[1]}));
+assert(blocked('wheel',tool,{ctrlKey:true}));
+assert(!blocked('click',tool,{detail:0}));
+const palm=board.dispatch('click',tool,{detail:1});
+assert(palm.stopped&&palm.defaultPrevented);
+console.log('Verified board gesture cancellation, secondary contacts, toolbar taps and keyboard access.');

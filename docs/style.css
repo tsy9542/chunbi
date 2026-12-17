@@ -1,6 +1,7 @@
 @font-face{font-family:Chun;src:url(art/chun.woff) format('woff');font-weight:600 900;font-display:swap}
 :root{--red:#b72d1d;--deep:#942718;--ink:#462b1d;--gold:#c49052;--light:#fff9eb;--line:#e2c699;--serif:Chun,'Songti TC','Noto Serif CJK TC','PMingLiU',serif;--art:min(100vw,158dvh);--left:min(84vw,126dvh);--cat:min(78vw,121dvh,max(65vw,147vw - 980px));--bar:clamp(105px,15.5dvh,147px);--head:clamp(88px,14.3dvh,148px)}
 *{box-sizing:border-box}
+html{overscroll-behavior:none}
 body{margin:0;background:#fff4dc;color:var(--ink);font-family:'PingFang TC','Microsoft JhengHei',system-ui,sans-serif;overscroll-behavior:none;overflow:hidden}
 button,input{color:inherit;font:inherit;touch-action:manipulation}
 button{border:0;padding:0;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.45em;transition:color .16s ease,background-color .16s ease,box-shadow .16s ease,transform .16s ease;-webkit-tap-highlight-color:transparent}
@@ -51,6 +52,10 @@ header{position:relative}
 .history button:disabled span{background:#fff9ebc4;box-shadow:0 3px 7px #9052170c;border-color:#e6cfad}
 .history .icon{width:47%;height:47%;min-height:0}
 .desk{flex-direction:column;height:100%;width:min(60vw,100cqh,770px);gap:14px}
+/* A second finger can land outside the diamond or on a toolbar. The result
+   and copybook dialogs are outside #game and retain native zoom and scrolling. */
+#game,#game button,#game input[type=range],#sheetArea,#sheet{touch-action:none;-webkit-touch-callout:none}
+#game{overscroll-behavior:none}
 #sheetArea{width:100%;flex:1;min-height:0;isolation:isolate}
 #sheet{position:relative;flex:none;filter:drop-shadow(0 11px 12px #73370c29) drop-shadow(0 2px 2px #5f260c32);-webkit-touch-callout:none}
 #sheet canvas{position:absolute;width:100%;height:100%;inset:0;display:block}

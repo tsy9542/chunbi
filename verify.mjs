@@ -9,7 +9,7 @@ const root=path.join(here,fs.existsSync(path.join(here,'docs','index.html'))?'do
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 const html=read('index.html');
 for(const [,file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)){
-  assert(fs.existsSync(path.join(root,file)), 'Missing '+file);
+  assert(fs.existsSync(path.join(root,file.split('?')[0])), 'Missing '+file);
 }
 for(const [,file] of read('style.css').matchAll(/url\(([^)]+)\)/g)){
   assert(fs.existsSync(path.join(root,file)), 'Missing '+file);
@@ -38,6 +38,51 @@ for(const [shape,{n,w,h}] of Object.entries(paperKinds)){
   assert.equal(edge,horizontal?0:h);
 }
 assert.equal(new Set(Object.values(phrases).flat()).size,192);
+const glyphs=new Set(Object.values(phrases).flat().join(''));
+const styles=read('guide-fonts.css').split('\n').filter(line=>line.startsWith('@font-face'));
+for(const face of ['Brush','Running']){
+  const files=styles.filter(line=>line.includes('font-family:Chunbi'+face+';'));
+  const chars=new Set(),core=new Set();
+  for(const rule of files){
+    const pathName=rule.match(/url\(([^)]+)\)/)[1];
+    const bytes=fs.readFileSync(path.join(root,pathName));
+    assert.equal(bytes.toString('ascii',0,4),'wOF2',pathName);
+    assert.equal(bytes.readUInt32BE(8),bytes.length);
+    for(const [,lo,hi] of rule.matchAll(/U\+([A-F0-9]+)(?:-([A-F0-9]+))?/g)){
+      for(let n=parseInt(lo,16);n<=parseInt(hi||lo,16);n++){
+        const ch=String.fromCodePoint(n);
+        assert(!chars.has(ch),'Overlapping font ranges for '+ch);
+        chars.add(ch);
+        if(pathName.endsWith('-core.woff2'))core.add(ch);
+      }
+    }
+  }
+  for(const ch of glyphs)assert(core.has(ch),face+' missing '+ch);
+  assert(chars.size>17000);
+  assert(read('art/fonts/'+face.toLowerCase()+'-OFL.txt').includes('SIL OPEN FONT LICENSE'));
+  console.log(face+': '+glyphs.size+' prompt characters in core, '+chars.size+' available in total.');
+}
+// Exercise the canvas guide in every layout. 春 and 一 must also respect the selected face.
+const log=[];
+const ctx=new Proxy({
+  measureText:()=>({actualBoundingBoxLeft:-12,actualBoundingBoxRight:87,
+    actualBoundingBoxAscent:85,actualBoundingBoxDescent:12}),
+  fillText(ch,x,y){assert(Number.isFinite(x+y));log.push([ch,this.font])},
+}, {get:(o,k)=>o[k]??(()=>{})});
+const paint=vm.runInNewContext(source+'\npaintGuide');
+for(const family of ['ChunbiBrush','ChunbiRunning']){
+  for(const [shape,words] of Object.entries(phrases)){
+    for(const word of words){
+      log.length=0;
+      paint(ctx,shape,word,true,viewBox(shape,-1),family);
+      assert.equal(log.map(d=>d[0]).join(''),word);
+      assert(log.every(d=>d[1].includes(family)));
+    }
+  }
+}
+log.length=0;
+paint(ctx,'diamond','',false,viewBox('diamond',-1),'ChunbiBrush');
+assert.equal(log.length,0);
 let strokes=0;
 const numeric=(...args)=>{for(const a of args)assert(Number.isFinite(a))};
 const brush={save(){},restore(){},fill(){},beginPath(){},stroke(){},ellipse:numeric,arc:numeric,moveTo:numeric,lineTo:numeric};

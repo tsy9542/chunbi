@@ -22,6 +22,16 @@ for(const kind in paperKinds){
   const old=localRead(kind);
   drafts[kind]={s:old?.s||[],copy:old?.copy||defaultGuide[kind],pattern:paperStyles[old?.pattern]?old.pattern:'blossom',undo:[],redo:[],focus:-1,first:true};
 }
+const guideFaces={
+  brush:{name:'毛筆',family:'ChunbiBrush'},
+  running:{name:'行書',family:'ChunbiRunning'},
+  classic:{name:'原版',family:''}
+};
+const storedFace=localRead('guideFace');
+// Existing drafts may already have been traced against the original outline.
+let face=Object.hasOwn(guideFaces,storedFace)?storedFace:
+  (Object.values(drafts).some(draft=>draft.s.length)?'classic':'brush');
+let guideRevision=0;
 let shape='diamond',d=drafts[shape],grid=false,color='black',size=48,paper,view;
 let drawing=null,down=false;
 let sound=localRead('audio')??false,ac;
@@ -120,7 +130,44 @@ function updateCells(){
     }
   }
 }
-function guide(){paintGuide($('guides').getContext('2d'),shape,tracing?d.copy:'',grid,view)}
+function reflectFace(){
+  const {name,family}=guideFaces[face];
+  $('faceName').textContent=name;
+  $('changeFace').setAttribute('aria-label','臨摹字體，'+name);
+  $('changeFace').hidden=!tracing;
+  document.documentElement.dataset.face=face;
+  document.documentElement.style.setProperty('--guide-face',family||'Chun');
+  $('cells').classList.toggle('traced',tracing);
+  for(const item of all('[data-typeface]'))item.setAttribute('aria-pressed',item.dataset.typeface===face);
+  const ch=d.focus<0?'':('第 '+(d.focus+1)+' 字，');
+  $('ink').setAttribute('aria-label',paperKinds[shape].label+'，'+ch+(tracing?name+'字帖「'+d.copy+'」，':'自由寫，')+'在紙上按住並拖曳書寫');
+}
+// A canvas never repaints itself after a web font finishes loading. Use the
+// exact text to fetch only its ranges and discard late requests on every change.
+function withGuideFont(family,letters,paint){
+  if(!family||!document.fonts){paint('');return}
+  const spec='400 64px '+family;
+  if(document.fonts.check(spec,letters)){paint(family);return}
+  document.fonts.load(spec,letters).then(()=>paint(family),()=>paint(''));
+}
+function guide(){
+  const revision=++guideRevision,ctx=$('guides').getContext('2d');
+  const letters=tracing?d.copy:'',family=guideFaces[face].family;
+  $('changeFace').removeAttribute('aria-busy');
+  if(!letters||!family){paintGuide(ctx,shape,letters,grid,view);return}
+  let painted=false;
+  withGuideFont(family,letters,loaded=>{
+    if(revision!==guideRevision)return;
+    painted=true;
+    $('changeFace').removeAttribute('aria-busy');
+    paintGuide(ctx,shape,letters,grid,view,loaded);
+    if(!loaded)notify('書法字體暫時無法載入，先使用原版字帖。');
+  });
+  if(!painted){
+    $('changeFace').setAttribute('aria-busy','true');
+    paintGuide(ctx,shape,'',grid,view);
+  }
+}
 function refresh(){
   updateCells();view=viewBox(shape,d.focus);
   for(const id of ['base','guides','ink','wet']){
@@ -129,8 +176,7 @@ function refresh(){
   }
   $('base').getContext('2d').drawImage(paper,-view.x,-view.y);guide();
   for(const s of d.s)paintStroke($('ink'),s,shape,view);
-  const ch=d.focus<0?'':('第 '+(d.focus+1)+' 字，');
-  $('ink').setAttribute('aria-label',paperKinds[shape].label+'，'+ch+(tracing?'字帖「'+d.copy+'」，':'自由寫，')+'在紙上按住並拖曳書寫');
+  reflectFace();
   syncActions();updateSize();
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -257,7 +303,7 @@ $('help').onclick=()=>{
   modal('怎麼寫春聯？',`
     <ul class="tips">
       <li>${icon('book')}<div><b>挑一張紅紙</b><p>選斗方、短聯、長聯或橫批。按「紙紋」挑花樣，每款紙都會分開保留草稿。</p></div></li>
-      <li>${icon('lucky')}<div><b>自由揮毫，也能跟著寫</b><p>「自由寫」不限制字數。「描字帖」會顯示淡字，切換時保留筆跡。按「範例」挑字、輸入祝福，或找招福貓抽一句。</p></div></li>
+      <li>${icon('lucky')}<div><b>自由揮毫，也能跟著寫</b><p>「自由寫」不限制字數。按「範例」挑字或輸入祝福，也能找招福貓抽一句。開啟「描字帖」後，點旁邊的字體名稱就能換成毛筆、行書或原版，筆跡會保留。</p></div></li>
       <li><img src="art/brush.svg" alt=""><div><b>在紅紙上揮毫</b><p>按住滑鼠或用手指寫，慢寫墨厚、快寫筆細。支援感壓筆。按「逐字寫」可放大選定的字。</p></div></li>
       <li>${icon('seal')}<div><b>蓋印留念</b><p>按「完成」就能加上姓名印、收藏或下載。字帖與格線會自動隱藏。四種紙各收藏一張，就能集齊四枚印章。草稿和收藏只存在這個瀏覽器。</p></div></li>
     </ul><button class="primary wide" id="try">開始寫</button>`,'instructions');
@@ -292,10 +338,42 @@ function applyGuide(copy,clean=false) {
   if(cleared)notify('已換新紙，按「復原」可找回原作。');
 }
 function cleanText(str){return Array.from(str.normalize('NFC').replace(/[\s\u200B-\u200D\uFE0F]/gu,''))}
+function mountFaces(quick=false){
+  const holder=$('faceChoices');
+  const sample=quick?Array.from(d.copy)[Math.max(0,d.focus)]:'福';
+  for(const [key,{name,family}] of Object.entries(guideFaces)){
+    const b=document.createElement('button');
+    b.dataset.typeface=key;
+    b.setAttribute('aria-pressed',key===face);
+    const canvas=makeCanvas(210,210);
+    canvas.setAttribute('aria-hidden','true');
+    const label=document.createElement('span');
+    label.textContent=name;b.append(canvas,label);holder.append(b);
+    withGuideFont(family,sample,loaded=>{
+      if(!canvas.isConnected)return;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#3a221a';
+      drawWord(ctx,sample,105,105,loaded?210:190,loaded);
+    });
+    b.onclick=()=>{
+      face=key;localWrite('guideFace',face);
+      reflectFace();
+      if(tracing)guide();
+      if(quick)panel.close();
+      tone(494);
+    };
+  }
+}
+$('changeFace').onclick=()=>{
+  modal('臨摹字體',`<div id="faceChoices" class="large-samples" role="group" aria-label="臨摹字體"></div>
+    <p class="message">切換字體會保留筆跡，成品不含字帖。</p>`,'pick-face');
+  mountFaces(true);
+};
 function openBook(){
   const {n,label}=paperKinds[shape],categories=Object.keys(copybooks);
   const theme=categories.find(key=>copybooks[key][shape].includes(d.copy))||'迎春';
   modal('挑選字帖',`<p class="sub">${label} · 48 組範例${shape==='horizontal'?' · 從右向左寫':''}</p>
+    <div id="faceChoices" role="group" aria-label="臨摹字體"></div>
     <div id="themes" role="group" aria-label="字帖主題"></div>
     <div id="phraseList" class="phrase-list type-${n}"></div>
     <form id="customCopy" class="fieldline">
@@ -304,6 +382,7 @@ function openBook(){
     </form>
     <p id="copyError" class="message" role="alert"></p>
     <button class="text-link" id="blank">${icon('free')}回到自由寫</button>`,'copy');
+  mountFaces();
   function showCategory(category) {
     for(const b of $('themes').children)b.setAttribute('aria-pressed',b.textContent===category);
     const list=$('phraseList');list.replaceChildren();

@@ -112,9 +112,21 @@ function renderPaper(shape,pattern="blossom"){
   innerFrame(g,W,H);decorate(g,W,H,pattern);
   g.restore();return canvas;
 }
-function drawWord(g,letter,x,y,size) {
+// A typeface is only passed for removable guides, never the player's seal.
+function drawWord(g,letter,x,y,size,family='') {
   g.save();
-  if(letter==='春'||letter==='一'){
+  if(family){
+    g.font='400 '+Math.round(size)+'px '+family+', "BiauKai", "Kaiti TC", "KaiTi", "DFKai-SB", Chun, serif';
+    g.textAlign='left';g.textBaseline='alphabetic';
+    const m=g.measureText(letter);
+    // Center on the ink bounds. Preserve small strokes, e.g. 一, at their natural scale.
+    const width=m.actualBoundingBoxLeft+m.actualBoundingBoxRight;
+    const height=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
+    const scale=Math.min(1,size*.95/Math.max(1,width,height));
+    g.translate(x,y);g.scale(scale,scale);
+    g.fillText(letter,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,
+      (m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
+  }else if(letter==='春'||letter==='一'){
     g.translate(x-size*.50,y-size*.50);g.scale(size/100,size/100);g.fill(new Path2D(letter==='春'?springPath:yi));
   }else{
     g.font='700 '+Math.round(size)+'px "BiauKai", "Kaiti TC", "KaiTi", "DFKai-SB", Chun, "Noto Serif CJK TC", serif';
@@ -124,7 +136,7 @@ function drawWord(g,letter,x,y,size) {
   }
   g.restore();
 }
-function paintGuide(g,shape,copy,grid,box){
+function paintGuide(g,shape,copy,grid,box,family=''){
   g.clearRect(0,0,box.w,box.h);g.save();g.translate(-box.x,-box.y);
   const {u,n,w,h}=paperKinds[shape],diamond=shape==='diamond';
   paperClip(g,shape);
@@ -139,8 +151,9 @@ function paintGuide(g,shape,copy,grid,box){
       if(!diamond){g.setLineDash([]);g.strokeRect(cell.x,cell.y,u,u)}
     }
     if(copy){
-      g.fillStyle=diamond?'rgba(116,5,4,.37)':'rgba(110,4,1,.40)';
-      drawWord(g,Array.from(copy)[i],cx,cy,u*(diamond ? .95:.91));
+      g.fillStyle=family?'rgba(99,6,1,.44)':diamond?'rgba(116,5,4,.37)':'rgba(110,4,1,.40)';
+      const scale=family ? (diamond ? 1.02 : .95) : (diamond ? .95 : .91);
+      drawWord(g,Array.from(copy)[i],cx,cy,u*scale,family);
     }
   }
   g.restore();

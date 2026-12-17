@@ -499,6 +499,75 @@ p{margin:0;line-height:1.75}
 }
 
 
+/* The face selector only appears on the desk while tracing. */
+.mode-row{gap:10px}
+#changeFace{
+  min-height:44px;gap:5px;padding:4px 13px 4px 16px;
+  background:#fff8e9e8;color:#693b28;border:1px solid #d7b47d;border-radius:24px;
+  font:700 16px/1.4 var(--serif);letter-spacing:.06em;
+  box-shadow:inset 0 0 0 2px #fffdf588,0 3px 9px #97501714
+}
+#changeFace .icon{width:17px;height:17px;color:#a74225;stroke-width:2}
+#changeFace[aria-busy=true]{cursor:progress}
+#faceChoices{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;
+  margin:0 0 15px
+}
+#faceChoices button{
+  min-width:0;min-height:58px;gap:9px;padding:4px;
+  font:700 16px/1.45 var(--serif);letter-spacing:.06em;
+  background:#fffcf0c9;border:1px solid #dcba85;border-radius:14px;color:#714b33
+}
+#faceChoices button[aria-pressed=true]{
+  border-color:#b6361e;box-shadow:inset 0 0 0 1px #b6361e;
+  background:linear-gradient(140deg,#fff1d8,#ffdfbb);color:var(--deep)
+}
+#faceChoices canvas{display:block;width:37px;height:auto;aspect-ratio:1}
+#faceChoices.large-samples{margin:21px 0 15px}
+#faceChoices.large-samples button{flex-direction:column;gap:6px;padding:12px 0 10px}
+#faceChoices.large-samples canvas{
+  width:78%;padding:3%;background:
+   linear-gradient(90deg,transparent calc(50% - .5px),#be784430 50%,transparent calc(50% + .5px)),
+   linear-gradient(0deg,transparent calc(50% - .5px),#be784430 50%,transparent calc(50% + .5px))
+}
+@media(hover:hover){
+  #changeFace:hover,#faceChoices button:hover{border-color:#bf482c;background-color:#ffecd1}
+}
+.copy .sub{margin-bottom:14px}
+:root:not([data-face=classic]) :is(.phrase-list button,#fortuneWord,#cells.traced button,#customText:not(:placeholder-shown)){
+  font-family:var(--guide-face),Chun,serif;font-weight:400;font-synthesis:none
+}
+:root:not([data-face=classic]) .type-1 button{font-size:43px}
+:root:not([data-face=classic]) .type-4 button{font-size:24px}
+:root:not([data-face=classic]) .type-7 button{font-size:clamp(15px,4.85vw,22px);letter-spacing:.015em}
+:root:not([data-face=classic]) #customText:not(:placeholder-shown){font-size:22px}
+.copy .phrase-list button{white-space:nowrap;min-width:0}
+@media(max-width:630px){
+  .mode-row{gap:7px}
+  #changeFace{padding:4px 9px 4px 11px;font-size:15px;min-height:39px;gap:3px}
+  #faceChoices{gap:6px;margin-bottom:12px}
+  #faceChoices button{font-size:15px;gap:5px;min-height:51px;letter-spacing:.02em}
+  #faceChoices canvas{width:clamp(28px,8.5vw,36px)}
+  .copy h2{margin-bottom:8px}
+  .copy .sub{margin-bottom:12px}
+  :root:not([data-face=classic]) .type-1 button{font-size:38px}
+  :root:not([data-face=classic]) .type-4 button{font-size:21px}
+}
+@media(max-width:365px){
+  #changeFace{font-size:14px;min-height:36px;padding:3px 7px 3px 9px}
+  .mode-row:has(#changeFace:not([hidden])) .modes button{padding-inline:11px}
+  .copy #panelContent,.pick-face #panelContent{padding-inline:15px}
+}
+@media(max-width:630px) and (max-height:740px){
+  .copy #panelContent{padding-block:19px 15px}
+  .copy .phrase-list{margin:9px 0 12px}
+  .copy #faceChoices{margin-bottom:9px}
+  .copy .sub{margin-bottom:9px}
+}
+@media(max-height:550px) and (orientation:landscape){
+  #changeFace{display:none}
+}
+
 /* A short ink entrance. Any input immediately lands on the playable sheet. */
 @media(prefers-reduced-motion:no-preference){
   .entering .wordmark{position:relative;z-index:6;animation:ascend 1.34s cubic-bezier(.22,.76,.28,1) both}
@@ -510,7 +579,7 @@ p{margin:0;line-height:1.75}
   .entering .wordmark .cloud{animation:inkTitle .51s .21s ease-out both}
   .entering .stage #sheet{animation:openSheet .72s .86s cubic-bezier(.14,.74,.25,1) both}
   .entering #base{animation:lightPaper .95s .83s both}
-  .entering .modes,.entering .menu,.entering .history,.entering .papers,.entering .toolbar,.entering #drawLuck,.entering #focusTools{animation:placeTools .47s 1.05s cubic-bezier(.25,.8,.35,1) both}
+  .entering .modes,.entering #changeFace,.entering .menu,.entering .history,.entering .papers,.entering .toolbar,.entering #drawLuck,.entering #focusTools{animation:placeTools .47s 1.05s cubic-bezier(.25,.8,.35,1) both}
   .entering .toolbar{animation-delay:1.17s}
   .entering .lucky-cat{animation:catArrival .6s .6s ease-out both}
   .entering .plum{animation:branchArrival .94s ease-out both;transform-origin:top left}
